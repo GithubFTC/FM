@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fast Money Reveal Board</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; }
+    body { min-height: 100vh; background: radial-gradient(circle at top, #1e3a8a, #07122f 58%, #020617); color: white; overflow-x: hidden; }
+    .app { width: min(1250px, 94vw); margin: 0 auto; padding: 26px 0 42px; }
+    .top-bar { display: grid; grid-template-columns: 1.15fr .85fr; gap: 22px; align-items: center; margin-bottom: 20px; }
+    h1 { font-size: clamp(2rem, 5vw, 4.4rem); text-transform: uppercase; line-height: .95; text-shadow: 0 7px 0 rgba(0,0,0,.35), 0 0 30px rgba(255,255,255,.18); }
+    .subtitle { color: #dbeafe; margin-top: 10px; font-size: 1.05rem; }
+    .score-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .team-card { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); border-radius: 20px; padding: 14px; text-align: center; box-shadow: 0 16px 40px rgba(0,0,0,.25); backdrop-filter: blur(10px); }
+    .team-card.active { outline: 3px solid #facc15; box-shadow: 0 0 38px rgba(250,204,21,.32); }
+    .team-card input { width: 100%; border: none; outline: none; border-radius: 12px; padding: 9px 10px; text-align: center; background: rgba(255,255,255,.15); color: white; font-weight: 900; margin-bottom: 8px; }
+    .score { font-size: 2.5rem; color: #facc15; font-weight: 1000; }
+    .board { background: linear-gradient(180deg, rgba(15,23,42,.92), rgba(30,41,59,.88)); border: 2px solid rgba(255,255,255,.22); border-radius: 30px; box-shadow: 0 28px 90px rgba(0,0,0,.45), inset 0 0 50px rgba(59,130,246,.18); padding: 22px; position: relative; overflow: hidden; }
+    .board::before { content: ""; position: absolute; inset: -120px; background: conic-gradient(from 180deg, transparent, rgba(59,130,246,.22), transparent, rgba(250,204,21,.13), transparent); animation: rotateGlow 16s linear infinite; pointer-events: none; }
+    .inner { position: relative; z-index: 1; }
+    @keyframes rotateGlow { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 18px; }
+    button, select, input[type="number"] { border: none; outline: none; border-radius: 999px; padding: 11px 16px; font-weight: 900; color: white; background: linear-gradient(135deg, #2563eb, #7c3aed); box-shadow: 0 10px 25px rgba(0,0,0,.25); transition: transform .15s ease, filter .15s ease; }
+    button, select { cursor: pointer; }
+    input[type="number"] { width: 120px; text-align: center; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.2); }
+    select { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25); max-width: 430px; }
+    button:hover, select:hover { transform: translateY(-2px); filter: brightness(1.1); }
+    button:disabled { opacity: .4; cursor: not-allowed; transform: none; filter: none; }
+    .danger { background: linear-gradient(135deg, #dc2626, #f97316); }
+    .gold { background: linear-gradient(135deg, #f59e0b, #eab308); color: #111827; }
+    .green { background: linear-gradient(135deg, #16a34a, #10b981); }
+    .purple { background: linear-gradient(135deg, #9333ea, #ec4899); }
+    .nav-btn { background: linear-gradient(135deg, #0ea5e9, #6366f1); }
+    .status-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; margin-bottom: 18px; }
+    .status-card { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); border-radius: 18px; padding: 14px; text-align: center; }
+    .status-label { color: #bfdbfe; text-transform: uppercase; font-size: .82rem; letter-spacing: 1px; font-weight: 900; margin-bottom: 5px; }
+    .status-value { font-size: 1.45rem; font-weight: 1000; color: #facc15; }
+    .timer { width: 118px; height: 118px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, #facc15, #f97316); color: #111827; font-size: 3.2rem; font-weight: 1000; box-shadow: 0 0 45px rgba(250,204,21,.35); }
+    .timer.low { background: radial-gradient(circle, #fb7185, #dc2626); color: white; animation: panic .35s infinite alternate; }
+    @keyframes panic { from { transform: scale(1); } to { transform: scale(1.08) rotate(-2deg); } }
+    .question-box { background: rgba(15,23,42,.88); border: 1px solid rgba(255,255,255,.18); border-radius: 26px; padding: 22px; text-align: center; margin-bottom: 16px; position: relative; }
+    .question-number { color: #facc15; text-transform: uppercase; letter-spacing: 1px; font-weight: 900; margin-bottom: 7px; }
+    .question { font-size: clamp(1.55rem, 4vw, 3.05rem); line-height: 1.08; font-weight: 1000; text-wrap: balance; }
+    .question-counter { position: absolute; top: 12px; right: 18px; color: #bfdbfe; font-size: .85rem; font-weight: 700; opacity: .8; }
+    .answers { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 18px; }
+    .answer-card { min-height: 74px; background: linear-gradient(135deg, #111827, #1e3a8a); border: 2px solid rgba(255,255,255,.18); border-radius: 18px; padding: 14px 18px; display: grid; grid-template-columns: 42px 1fr 64px; align-items: center; gap: 12px; font-size: 1.2rem; font-weight: 1000; box-shadow: 0 12px 30px rgba(0,0,0,.25); transition: transform .25s ease, background .25s ease; cursor: pointer; }
+    .answer-card:hover { transform: scale(1.02); }
+    .answer-card.hidden { background: linear-gradient(135deg, #1e293b, #111827); }
+    .answer-card.revealed { background: linear-gradient(135deg, #1d4ed8, #0f766e); animation: pop .35s ease; }
+    .answer-card.assigned1 { outline: 3px solid #38bdf8; }
+    .answer-card.assigned2 { outline: 3px solid #c084fc; }
+    @keyframes pop { 0% { transform: scale(.86) rotateX(25deg); opacity: .5; } 100% { transform: scale(1); opacity: 1; } }
+    .slot { color: #facc15; font-size: 1.5rem; }
+    .points { background: #facc15; color: #111827; border-radius: 12px; text-align: center; padding: 8px 6px; font-weight: 1000; }
+    .override-panel { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .panel { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); border-radius: 22px; padding: 16px; box-shadow: 0 15px 40px rgba(0,0,0,.22); }
+    .panel h3 { margin-bottom: 12px; color: #dbeafe; text-transform: uppercase; font-size: .95rem; letter-spacing: 1px; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .round-summary { margin-top: 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .summary-card { background: rgba(255,255,255,.11); border: 1px solid rgba(255,255,255,.17); border-radius: 18px; padding: 14px; text-align: center; }
+    .summary-card strong { display: block; color: #facc15; font-size: 2rem; margin-top: 4px; }
+    .bank { margin-top: 16px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.16); border-radius: 20px; padding: 14px; display: none; }
+    .bank.show { display: block; }
+    .bank h3 { color: #facc15; margin-bottom: 10px; }
+    .bank-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; font-size: .95rem; color: #dbeafe; }
+    .wrong-overlay { position: fixed; inset: 0; background: rgba(127, 29, 29, .88); z-index: 50; display: none; align-items: center; justify-content: center; font-size: clamp(8rem, 24vw, 18rem); font-weight: 1000; color: white; text-shadow: 0 12px 0 rgba(0,0,0,.35); animation: wrongShake .55s ease; }
+    .wrong-overlay.show { display: flex; }
+    @keyframes wrongShake { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-22px) rotate(-2deg); } 35% { transform: translateX(22px) rotate(2deg); } 55% { transform: translateX(-14px) rotate(-1deg); } 75% { transform: translateX(14px) rotate(1deg); } }
+    .confetti { position: fixed; top: -20px; width: 10px; height: 18px; background: white; pointer-events: none; animation: fall linear forwards; z-index: 40; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(780deg); opacity: .1; } }
+    .footer-note { text-align: center; color: #bfdbfe; margin-top: 16px; opacity: .9; font-size: .92rem; }
+    @media (max-width: 900px) { .top-bar, .status-row, .answers, .override-panel, .round-summary, .bank-list { grid-template-columns: 1fr; } .timer { margin: 0 auto; } }
+  </style>
+</head>
+<body>
+  <div class="wrong-overlay" id="wrongOverlay">X</div>
+
+  <main class="app">
+    <section class="top-bar">
+      <div>
+        <h1>Fast Money<br>Reveal Board</h1>
+        <p class="subtitle">Click answers to reveal. Assign revealed points to Player 1, Player 2, Team 1, or Team 2. Everything is overrideable.</p>
+      </div>
+      <div class="score-panel">
+        <div class="team-card active" id="team1Card">
+          <input id="team1Name" value="Lassi's Lassies" />
+          <div class="score" id="team1Score">0</div>
+        </div>
+        <div class="team-card" id="team2Card">
+          <input id="team2Name" value="Akshay's Avocadoes" />
+          <div class="score" id="team2Score">0</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="board">
+      <div class="inner">
+        <div class="controls">
+          <button class="nav-btn" id="prevBtn" onclick="prevQuestion()">← Previous</button>
+          <select id="setSelect"></select>
+          <button class="nav-btn" id="nextBtn" onclick="nextQuestion()">Next Question →</button>
+          <button class="green" onclick="startPlayer(1)">Player 1 Turn</button>
+          <button class="purple" onclick="startPlayer(2)">Player 2 Turn</button>
+          <button class="gold" onclick="revealNext()">Reveal Next</button>
+          <button class="danger" onclick="wrongAnswer()">Buzzer</button>
+          <button onclick="toggleAnswerBank()">Host Answer Bank</button>
+          <button onclick="switchTeam()">Switch Team</button>
+          <button onclick="resetGame()">Reset Game</button>
+        </div>
+
+        <div class="status-row">
+          <div class="status-card"><div class="status-label">Current Team</div><div class="status-value" id="currentTeamDisplay">Team 1</div></div>
+          <div class="timer" id="timer">20</div>
+          <div class="status-card"><div class="status-label">Current Player</div><div class="status-value" id="playerDisplay">Player 1</div></div>
+        </div>
+
+        <div class="question-box">
+          <div class="question-counter" id="questionCounter">1 / 1</div>
+          <div class="question-number" id="setLabel">Indian Actor Warzone</div>
+          <div class="question" id="questionText">Click an answer tile to reveal it.</div>
+        </div>
+
+        <div class="answers" id="answers"></div>
+
+        <div class="round-summary">
+          <div class="summary-card">Player 1 Round Points<strong id="p1Points">0</strong></div>
+          <div class="summary-card">Player 2 Round Points<strong id="p2Points">0</strong></div>
+          <div class="summary-card">Unassigned Revealed<strong id="unassignedPoints">0</strong></div>
+        </div>
+
+        <div class="override-panel">
+          <div class="panel">
+            <h3>Give Revealed/Unassigned Points</h3>
+            <div class="button-row">
+              <button class="green" onclick="assignUnassignedToPlayer(1)">To Player 1</button>
+              <button class="purple" onclick="assignUnassignedToPlayer(2)">To Player 2</button>
+              <button class="gold" onclick="assignUnassignedToTeam(1)">To Team 1</button>
+              <button class="gold" onclick="assignUnassignedToTeam(2)">To Team 2</button>
+              <button onclick="clearAssignments()">Clear Assignments</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>Manual Override Score</h3>
+            <div class="button-row">
+              <input type="number" id="overrideAmount" value="10" />
+              <button onclick="manualScore('p1')">P1 +/-</button>
+              <button onclick="manualScore('p2')">P2 +/-</button>
+              <button onclick="manualScore('t1')">Team 1 +/-</button>
+              <button onclick="manualScore('t2')">Team 2 +/-</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bank" id="answerBank"></div>
+      </div>
+    </section>
+
+    <p class="footer-note">Keyboard shortcuts: ← Previous Q  •  → Next Q  •  R = reveal next  •  X = buzzer  •  1/2 = assign unassigned to Player 1/2</p>
+  </main>
+
+  <script>
+    // ============== QUESTION SETS ==============
+    const questionSets = [
+      { name: "Indian Actor Warzone", prompt: "Name the best Indian movie actor ever.", answers: [["Shah Rukh Khan", 30], ["Rajinikanth", 23], ["Amitabh Bachchan", 18], ["Prabhas", 12], ["Allu Arjun", 10], ["Kamal Haasan", 7]] },
+      { name: "Hero Entrance Energy", prompt: "Name the Indian actor with the most iconic hero entrance.", answers: [["Rajinikanth", 28], ["Allu Arjun", 23], ["Prabhas", 18], ["Shah Rukh Khan", 13], ["Salman Khan", 10], ["Mahesh Babu", 8]] },
+      { name: "Tollywood Takeover", prompt: "Name the best Telugu actor for pure mass scenes.", answers: [["Allu Arjun", 28], ["Prabhas", 24], ["Mahesh Babu", 17], ["Pawan Kalyan", 13], ["Jr NTR", 11], ["Chiranjeevi", 7]] },
+      { name: "Telugu Music GOAT", prompt: "Name the best Telugu music singer of all time.", answers: [["SP Balasubrahmanyam", 38], ["Sid Sriram", 21], ["Shreya Ghoshal", 15], ["Sunitha", 11], ["Anurag Kulkarni", 8], ["Karthik", 7]] },
+      { name: "Bollywood Battle", prompt: "Name the best Bollywood actor ever.", answers: [["Shah Rukh Khan", 35], ["Amitabh Bachchan", 22], ["Aamir Khan", 16], ["Salman Khan", 12], ["Hrithik Roshan", 9], ["Ranbir Kapoor", 6]] },
+      { name: "Bollywood Actress GOAT", prompt: "Name the best Bollywood actress ever.", answers: [["Madhuri Dixit", 28], ["Deepika Padukone", 24], ["Sridevi", 18], ["Kareena Kapoor", 12], ["Alia Bhatt", 10], ["Priyanka Chopra", 8]] },
+      { name: "If Akshay was a Girl", prompt: "What would Akshay's girl name be?", answers: [["Akshaya", 30], ["Maanasa", 23], ["Kavya", 18], ["Vasantha Jr", 12], ["Kamala", 10], ["Priya", 7]] },
+      { name: "Aunty Questions", prompt: "Name something aunties ask within 5 minutes of seeing you.", answers: [["How are your grades?", 29], ["Did you eat?", 24], ["How tall are you?", 17], ["College plans", 13], ["Why so skinny?", 10], ["Do you remember me?", 7]] },
+      { name: "Family Function Danger", prompt: "Name the most dangerous sentence during a family function.", answers: [["When are you getting _____?", 30], ["Let us take one photo", 24], ["Who made this?", 18], ["Who ate the last one?", 12], ["Start dancing", 9], ["We need to talk", 7]] },
+      { name: "Group Project Truth", prompt: "Name the most common role in a group project.", answers: [["The one who does everything", 38], ["The ghost who never shows up", 24], ["The leader who only assigns", 16], ["The 'I'll do the PowerPoint' guy", 11], ["The chronic 'I have a doubt'", 7], ["The chill one with snacks", 4]] },
+      { name: "Lies We Tell Ourselves", prompt: "Name a lie everyone tells themselves daily.", answers: [["Just five more minutes", 32], ["I'll start Monday", 24], ["One more episode", 17], ["I work better under pressure", 13], ["I'm not tired", 8], ["This is my last chip", 6]] },
+      { name: "Phone Battery 1%", prompt: "Name what people do when their phone hits 1%.", answers: [["Take 1 last selfie out of panic", 26], ["Open every important app fast", 22], ["Text 'phone dying bye'", 18], ["Beg a stranger for a charger", 14], ["Switch to airplane mode", 12], ["Just accept death", 8]] },
+      { name: "Shower Thoughts HQ", prompt: "Name something everyone does in the shower.", answers: [["Sing horribly", 32], ["Imaginary argument they'll win", 24], ["Plan their entire life", 16], ["Forget if they shampooed", 12], ["Cry a little", 9], ["Pretend to give a TED talk", 7]] },
+      { name: "Liar Liar", prompt: "Name a lie everyone tells the dentist.", answers: [["Yes I floss daily", 45], ["Only sometimes I eat sweets", 24], ["I brush twice a day", 15], ["I use mouthwash", 9], ["I don't grind my teeth", 5], ["This is my regular checkup", 2]] },
+      { name: "Library Crimes", prompt: "Name a sound that ruins library silence.", answers: [["Loud chip bag", 28], ["Someone's video on full volume", 22], ["Aggressive sniffling", 18], ["Squeaky chair", 13], ["FaceTime call", 11], ["Pen clicking", 8]] },
+      { name: "Adult Truths", prompt: "Name something that excites you more as an adult.", answers: [["Plans getting cancelled", 38], ["A nap", 22], ["New kitchen appliance", 16], ["Going to bed early", 12], ["A clean inbox", 8], ["A really good pen", 4]] },
+      { name: "Tech Support Lies", prompt: "Name the first thing tech support tells you to do.", answers: [["Turn it off and on again", 52], ["Check if it's plugged in", 20], ["Update the software", 14], ["Clear your cache", 8], ["Try a different browser", 4], ["Hold any button", 2]] },
+      { name: "Group Chat Roles", prompt: "Name a role every group chat has.", answers: [["The meme dealer", 28], ["The one who never replies", 24], ["The reply-all-day storyteller", 17], ["The plan canceler", 13], ["The 'lol' minimum effort guy", 10], ["The 5am philosopher", 8]] },
+      { name: "WiFi Wars", prompt: "Name something everyone does when the WiFi is slow.", answers: [["Stares at the loading wheel angrily", 28], ["Unplugs the router", 24], ["Yells at someone in another room", 17], ["Checks if others are streaming", 13], ["Restarts the laptop", 10], ["Walks closer to the router", 8]] },
+      { name: "Zoom Meeting Bingo", prompt: "Name something that always happens on a Zoom call.", answers: [["'You're on mute'", 40], ["Someone's dog barks", 22], ["Awkward 'who goes first'", 16], ["A child wanders in", 11], ["Frozen face screenshot", 7], ["'Can you see my screen?'", 4]] },
+      { name: "Midnight Snack Logic", prompt: "Name what people eat at 2am.", answers: [["Leftover pizza", 32], ["Cereal", 22], ["Maggi", 18], ["Whatever falls out of the fridge", 13], ["A spoon of Nutella", 9], ["Ice cream from the carton", 6]] },
+      { name: "Restaurant Crimes", prompt: "Name the worst thing to order on a first date.", answers: [["Spaghetti", 30], ["Anything with garlic", 24], ["A whole lobster", 17], ["Buffalo wings", 13], ["A salad you have to fight", 10], ["The most expensive item", 6]] },
+      { name: "Pizza Confessions", prompt: "Name the most controversial pizza topping.", answers: [["Pineapple", 52], ["Anchovies", 22], ["Mushrooms", 12], ["Olives", 8], ["Corn (on Indian pizza)", 4], ["Paneer", 2]] },
+      { name: "Red Flag Express", prompt: "Name a relationship red flag people ignore.", answers: [["'My ex was crazy'", 30], ["No friends at all", 22], ["Mean to waiters", 18], ["'I don't read books'", 13], ["Never apologizes", 10], ["Their bio says 'no drama'", 7]] },
+      { name: "Date Disaster", prompt: "Name something that ruins a first date instantly.", answers: [["Bringing up their ex", 28], ["Being rude to staff", 24], ["Showing up late", 16], ["Loud chewing", 12], ["Talking about themselves only", 11], ["Suggesting to split a coffee", 9]] },
+      { name: "Breakup Hits", prompt: "Name something everyone does after a breakup.", answers: [["Stalks their Instagram", 38], ["Dramatic haircut", 22], ["Sad playlist marathon", 16], ["Texts the ex at 2am", 12], ["Joins the gym for 3 days", 8], ["Books a flight they can't afford", 4]] },
+      { name: "Snowman Nightmares", prompt: "Name something snowmen might have nightmares about.", answers: [["The Sun", 45], ["A hair dryer", 22], ["Kids with shovels", 14], ["Rain", 9], ["A friendly dog", 6], ["Global warming powerpoint", 4]] },
+      { name: "Animal Job Fair", prompt: "Name the perfect job for a sloth.", answers: [["DMV employee", 32], ["Yoga instructor", 24], ["IT support hold music tester", 17], ["Government worker", 13], ["Meditation guru", 9], ["Therapist", 5]] },
+      { name: "Ghost Problems", prompt: "Name a downside of being a ghost.", answers: [["Can't eat food anymore", 32], ["Stuck in the same outfit forever", 24], ["No one believes in you", 18], ["Walking through walls is overrated", 11], ["WiFi doesn't reach the afterlife", 8], ["Boring haunting schedule", 7]] },
+      { name: "Dog Brain", prompt: "Name something your dog is definitely thinking about.", answers: [["Food", 48], ["That squirrel that wronged him", 22], ["When you're coming home", 14], ["Why is the vacuum evil", 8], ["The mailman conspiracy", 5], ["His own butt", 3]] },
+      { name: "Cat Vibes", prompt: "Name something your cat judges you for.", answers: [["Existing", 32], ["Closing the door", 22], ["The food you bought", 17], ["Petting them wrong", 13], ["Your career choices", 9], ["Loving the dog more", 7]] },
+      { name: "Teacher Lies", prompt: "Name a classic lie teachers told you.", answers: [["This will be on the test", 30], ["The calculator won't always be there", 24], ["This goes on your permanent record", 18], ["I have eyes in the back of my head", 13], ["Cursive is essential", 9], ["You'll need this in real life", 6]] },
+      { name: "Office Email Translation", prompt: "Name a workplace phrase that hides rage.", answers: [["'Per my last email'", 38], ["'As discussed'", 22], ["'Just circling back'", 16], ["'Friendly reminder'", 11], ["'With all due respect'", 8], ["'Hope this helps!'", 5]] },
+      { name: "Meeting Survival", prompt: "Name something you do in a meeting that could've been an email.", answers: [["Nod and look thoughtful", 32], ["Online shop", 24], ["Doodle", 17], ["Mute and snack", 13], ["Plan dinner", 9], ["Stare into the void", 5]] },
+      { name: "Resume Lies", prompt: "Name a skill everyone lies about on their resume.", answers: [["Proficient in Excel", 35], ["Fluent in [language]", 22], ["Team leadership", 16], ["Public speaking", 12], ["Quick learner", 9], ["Detail-oriented", 6]] },
+      { name: "Star Wars Fight", prompt: "Name the best Star Wars character ever.", answers: [["Darth Vader", 34], ["Yoda", 22], ["Obi-Wan", 18], ["Han Solo", 12], ["Luke Skywalker", 8], ["Baby Yoda", 6]] },
+      { name: "Disney Villain Energy", prompt: "Name the Disney villain with the best vibe.", answers: [["Scar", 28], ["Maleficent", 22], ["Ursula", 18], ["Hades", 13], ["Cruella", 11], ["Jafar", 8]] },
+      { name: "Movie Lies", prompt: "Name something movies lied to us about.", answers: [["Waking up looking perfect", 32], ["Running in heels", 22], ["Cars exploding from a single shot", 17], ["Hacking by typing fast", 13], ["NY apartments on a waiter salary", 10], ["Quicksand being a major threat", 6]] },
+      { name: "Childhood Trauma", prompt: "Name something every 90s kid did but won't admit.", answers: [["Pretended remotes were phones", 28], ["Drank from the garden hose", 24], ["Blew into video game cartridges", 18], ["Used the dial-up internet hostage style", 12], ["Talked to Clippy", 10], ["Recorded songs off the radio", 8]] },
+      { name: "Kid Logic", prompt: "Name a thing every kid genuinely believed.", answers: [["Swallowed gum lives 7 years", 30], ["Quicksand will get me one day", 22], ["The floor is lava (always)", 18], ["Stepping on a crack breaks mom's back", 13], ["Stomach has a dessert section", 10], ["Ceiling fans can decapitate", 7]] },
+      { name: "School Lunch Trade", prompt: "Name the most valuable item in a school lunchbox trade.", answers: [["Dunkaroos", 28], ["Lunchables pizza", 24], ["Fruit Roll-Ups", 18], ["Capri Sun", 13], ["Gushers", 10], ["A whole Snickers", 7]] },
+      { name: "Airport Personalities", prompt: "Name a type of person you'll find in every airport.", answers: [["The guy sprinting to a gate that doesn't board for 2 hours", 28], ["Family with screaming toddler", 22], ["Person clapping when the plane lands", 18], ["The 'I packed light' liar with 4 bags", 13], ["Someone eating a massive meal at 6am", 10], ["The aggressive boarder", 9]] },
+      { name: "Vacation Lies", prompt: "Name a lie you tell yourself before a vacation.", answers: [["I'll pack light this time", 35], ["I'll wake up early to explore", 22], ["I won't check work email", 16], ["I'll only spend X dollars", 12], ["I'll learn the language", 9], ["I'll come back relaxed", 6]] },
+      { name: "Gym Reality", prompt: "Name what people actually do at the gym.", answers: [["Sit on a machine and scroll", 32], ["Take 17 mirror selfies", 22], ["Pretend they know what they're doing", 17], ["Drink water dramatically", 13], ["Wait for the same machine forever", 9], ["Leave after 20 minutes", 7]] },
+      { name: "Diet Lies", prompt: "Name something that 'doesn't count' on a diet.", answers: [["Calories eaten standing up", 32], ["Broken cookie pieces", 24], ["Tasting while cooking", 17], ["Food from someone else's plate", 13], ["Birthday cake", 8], ["After midnight snacks", 6]] },
+      { name: "Boomer Browser", prompt: "Name something a boomer types into Google.", answers: [["The entire question with 'please'", 32], ["Their full address by accident", 22], ["'How do I send a text'", 17], ["A search inside another search", 13], ["'Where is my cursor'", 9], ["A grocery list", 7]] },
+      { name: "Gen Z Translator", prompt: "Name a word Gen Z ruined for everyone else.", answers: [["Slay", 28], ["Bussin", 22], ["No cap", 18], ["Rizz", 13], ["Mid", 10], ["Skibidi", 9]] },
+      { name: "Influencer Starter Pack", prompt: "Name something every influencer film says.", answers: [["'Hey guys!'", 35], ["'Don't forget to like and subscribe'", 22], ["'Use code [name] for 10% off'", 17], ["'I wasn't paid for this but...'", 12], ["'A day in my life'", 8], ["'Get ready with me'", 6]] },
+      { name: "Karen Activation", prompt: "Name a phrase that activates a Karen.", answers: [["'I need to speak to your manager'", 38], ["'Do you know who I am?'", 22], ["'I'll be leaving a review'", 16], ["'This is unacceptable'", 12], ["'I want a refund'", 8], ["'Where is corporate?'", 4]] },
+      { name: "Petty Revenge", prompt: "Name a petty thing people do for revenge.", answers: [["Unfollow on Instagram", 30], ["Take the last slice on purpose", 22], ["Leave one star review", 17], ["Slow walking in front of them", 13], ["Send 'k' as a reply", 10], ["Eat their leftovers", 6]] },
+      { name: "Tuesday Mood", prompt: "Name something only a Tuesday can do to you.", answers: [["Feel like a Thursday somehow", 35], ["Trick you into thinking it's Friday", 22], ["Be aggressively ordinary", 16], ["Drag harder than Monday", 12], ["Existential crisis at 3pm", 9], ["A weirdly long commute", 5]] },
+      { name: "Sunday Scaries", prompt: "Name what triggers the Sunday scaries.", answers: [["Realizing the weekend is over", 38], ["Unopened work email count", 22], ["Monday meeting invite", 16], ["Laundry still not done", 11], ["'I wasted my whole weekend'", 8], ["The sun setting at 4pm", 5]] },
+      { name: "Existential Mode", prompt: "Name something that triggers an existential crisis.", answers: [["Seeing a baby photo of yourself", 28], ["A song from your childhood being 'oldies'", 24], ["Your parents using slang correctly", 18], ["A kid calling you sir/ma'am", 13], ["Realizing 2010 was 16 years ago", 10], ["Filling out medical history", 7] ] }
+    ];
+
+    // ============== STATE ==============
+    const state = {
+      currentSetIndex: 0,
+      currentTeam: 1,
+      currentPlayer: 1,
+      team1Score: 0,
+      team2Score: 0,
+      player1Points: 0,
+      player2Points: 0,
+      revealed: new Set(),
+      assigned: {},
+      timerValue: 20,
+      timerInterval: null,
+      bankVisible: false
+    };
+
+    // ============== DOM CACHE (perf optimization — query once, reuse) ==============
+    const dom = {
+      setSelect: document.getElementById("setSelect"),
+      answersDiv: document.getElementById("answers"),
+      timerDisplay: document.getElementById("timer"),
+      answerBank: document.getElementById("answerBank"),
+      questionCounter: document.getElementById("questionCounter"),
+      setLabel: document.getElementById("setLabel"),
+      questionText: document.getElementById("questionText"),
+      p1Points: document.getElementById("p1Points"),
+      p2Points: document.getElementById("p2Points"),
+      unassignedPoints: document.getElementById("unassignedPoints"),
+      team1Score: document.getElementById("team1Score"),
+      team2Score: document.getElementById("team2Score"),
+      team1Name: document.getElementById("team1Name"),
+      team2Name: document.getElementById("team2Name"),
+      team1Card: document.getElementById("team1Card"),
+      team2Card: document.getElementById("team2Card"),
+      currentTeamDisplay: document.getElementById("currentTeamDisplay"),
+      playerDisplay: document.getElementById("playerDisplay"),
+      prevBtn: document.getElementById("prevBtn"),
+      nextBtn: document.getElementById("nextBtn"),
+      overrideAmount: document.getElementById("overrideAmount"),
+      wrongOverlay: document.getElementById("wrongOverlay")
+    };
+
+    // ============== AUDIO (single context for performance) ==============
+    let audioCtx = null;
+    function getAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      return audioCtx;
+    }
+
+    // ============== INIT ==============
+    function init() {
+      const frag = document.createDocumentFragment();
+      questionSets.forEach((set, i) => {
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = `${i + 1}. ${set.name}`;
+        frag.appendChild(opt);
+      });
+      dom.setSelect.appendChild(frag);
+      dom.setSelect.addEventListener("change", () => loadSet(Number(dom.setSelect.value)));
+      dom.team1Name.addEventListener("input", updateStatus);
+      dom.team2Name.addEventListener("input", updateStatus);
+      loadSet(0);
+      renderScores();
+      updateStatus();
+    }
+
+    // ============== QUESTION NAVIGATION ==============
+    function loadSet(index) {
+      state.currentSetIndex = index;
+      dom.setSelect.value = index;
+      state.revealed = new Set();
+      state.assigned = {};
+      state.player1Points = 0;
+      state.player2Points = 0;
+      resetTimer();
+      const set = questionSets[index];
+      dom.setLabel.textContent = set.name;
+      dom.questionText.textContent = set.prompt;
+      dom.questionCounter.textContent = `${index + 1} / ${questionSets.length}`;
+      dom.prevBtn.disabled = index === 0;
+      dom.nextBtn.disabled = index === questionSets.length - 1;
+      renderAnswers();
+      renderTotals();
+      renderAnswerBank();
+    }
+
+    function nextQuestion() {
+      if (state.currentSetIndex < questionSets.length - 1) loadSet(state.currentSetIndex + 1);
+    }
+
+    function prevQuestion() {
+      if (state.currentSetIndex > 0) loadSet(state.currentSetIndex - 1);
+    }
+
+    // ============== ANSWER RENDERING (uses fragment for fewer reflows) ==============
+    function renderAnswers() {
+      const set = questionSets[state.currentSetIndex];
+      const frag = document.createDocumentFragment();
+      set.answers.forEach(([text, points], index) => {
+        const isRevealed = state.revealed.has(index);
+        const assignment = state.assigned[index];
+        const card = document.createElement("div");
+        let cls = `answer-card ${isRevealed ? "revealed" : "hidden"}`;
+        if (assignment === 1) cls += " assigned1";
+        else if (assignment === 2) cls += " assigned2";
+        card.className = cls;
+        card.onclick = () => revealAnswer(index);
+        card.innerHTML = isRevealed
+          ? `<span class="slot">${index + 1}</span><span>${text}</span><span class="points">${points}</span>`
+          : `<span class="slot">${index + 1}</span><span>-----------</span><span class="points">?</span>`;
+        frag.appendChild(card);
+      });
+      dom.answersDiv.replaceChildren(frag);
+    }
+
+    function revealAnswer(index) {
+      if (!state.revealed.has(index)) {
+        state.revealed.add(index);
+        playDing();
+      }
+      renderAnswers();
+      renderTotals();
+    }
+
+    function revealNext() {
+      const set = questionSets[state.currentSetIndex];
+      for (let i = 0; i < set.answers.length; i++) {
+        if (!state.revealed.has(i)) { revealAnswer(i); return; }
+      }
+    }
+
+    // ============== POINT ASSIGNMENT ==============
+    function getUnassignedPoints() {
+      const set = questionSets[state.currentSetIndex];
+      let sum = 0;
+      state.revealed.forEach(i => { if (!state.assigned[i]) sum += set.answers[i][1]; });
+      return sum;
+    }
+
+    function assignUnassignedToPlayer(player) {
+      const set = questionSets[state.currentSetIndex];
+      state.revealed.forEach(index => {
+        if (!state.assigned[index]) {
+          state.assigned[index] = player;
+          if (player === 1) state.player1Points += set.answers[index][1];
+          else state.player2Points += set.answers[index][1];
+        }
+      });
+      renderAnswers(); renderTotals(); playDing();
+    }
+
+    function assignUnassignedToTeam(team) {
+      const points = getUnassignedPoints();
+      if (team === 1) state.team1Score += points;
+      else state.team2Score += points;
+      state.revealed.forEach(i => { if (!state.assigned[i]) state.assigned[i] = team; });
+      renderScores(); renderAnswers(); renderTotals(); confettiBurst();
+    }
+
+    function clearAssignments() {
+      state.assigned = {};
+      state.player1Points = 0;
+      state.player2Points = 0;
+      renderAnswers(); renderTotals();
+    }
+
+    function manualScore(target) {
+      const amount = Number(dom.overrideAmount.value) || 0;
+      if (target === "p1") state.player1Points = Math.max(0, state.player1Points + amount);
+      else if (target === "p2") state.player2Points = Math.max(0, state.player2Points + amount);
+      else if (target === "t1") state.team1Score = Math.max(0, state.team1Score + amount);
+      else if (target === "t2") state.team2Score = Math.max(0, state.team2Score + amount);
+      renderScores(); renderTotals();
+    }
+
+    function renderTotals() {
+      dom.p1Points.textContent = state.player1Points;
+      dom.p2Points.textContent = state.player2Points;
+      dom.unassignedPoints.textContent = getUnassignedPoints();
+    }
+
+    function renderScores() {
+      dom.team1Score.textContent = state.team1Score;
+      dom.team2Score.textContent = state.team2Score;
+      updateStatus();
+    }
+
+    function startPlayer(player) {
+      state.currentPlayer = player;
+      updateStatus();
+      startTimer(player === 1 ? 20 : 25);
+    }
+
+    function switchTeam() {
+      state.currentTeam = state.currentTeam === 1 ? 2 : 1;
+      updateStatus();
+    }
+
+    function updateStatus() {
+      const teamName = (state.currentTeam === 1 ? dom.team1Name : dom.team2Name).value || `Team ${state.currentTeam}`;
+      dom.currentTeamDisplay.textContent = teamName;
+      dom.playerDisplay.textContent = `Player ${state.currentPlayer}`;
+      dom.team1Card.classList.toggle("active", state.currentTeam === 1);
+      dom.team2Card.classList.toggle("active", state.currentTeam === 2);
+    }
+
+    function renderAnswerBank() {
+      const set = questionSets[state.currentSetIndex];
+      dom.answerBank.innerHTML = `<h3>Host Answer Bank: ${set.name}</h3><div class="bank-list">` +
+        set.answers.map(([a, p], i) => `<div><strong>${i + 1}.</strong> ${a} (${p})</div>`).join("") +
+        `</div>`;
+      dom.answerBank.classList.toggle("show", state.bankVisible);
+    }
+
+    function toggleAnswerBank() {
+      state.bankVisible = !state.bankVisible;
+      renderAnswerBank();
+    }
+
+    // ============== TIMER ==============
+    function startTimer(seconds) {
+      clearInterval(state.timerInterval);
+      state.timerValue = seconds;
+      updateTimerDisplay();
+      state.timerInterval = setInterval(() => {
+        state.timerValue--;
+        updateTimerDisplay();
+        if (state.timerValue <= 0) { pauseTimer(); wrongAnswer(); }
+      }, 1000);
+    }
+    function pauseTimer() { clearInterval(state.timerInterval); }
+    function resetTimer() { pauseTimer(); state.timerValue = 20; updateTimerDisplay(); }
+    function updateTimerDisplay() {
+      dom.timerDisplay.textContent = state.timerValue;
+      dom.timerDisplay.classList.toggle("low", state.timerValue <= 6);
+    }
+
+    // ============== EFFECTS ==============
+    function wrongAnswer() {
+      dom.wrongOverlay.classList.add("show");
+      setTimeout(() => dom.wrongOverlay.classList.remove("show"), 750);
+      playBuzz();
+    }
+
+    function resetGame() {
+      state.team1Score = 0;
+      state.team2Score = 0;
+      state.currentTeam = 1;
+      state.currentPlayer = 1;
+      loadSet(0);
+      renderScores();
+    }
+
+    function playBuzz() {
+      const ctx = getAudio();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(120, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(55, ctx.currentTime + .45);
+      gain.gain.setValueAtTime(.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .5);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + .5);
+    }
+
+    function playDing() {
+      const ctx = getAudio();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(700, ctx.currentTime);
+      osc.frequency.setValueAtTime(950, ctx.currentTime + .1);
+      gain.gain.setValueAtTime(.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .25);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + .25);
+    }
+
+    function confettiBurst() {
+      const colors = ["#facc15", "#38bdf8", "#fb7185", "#4ade80", "#c084fc", "#ffffff"];
+      const frag = document.createDocumentFragment();
+      const pieces = [];
+      for (let i = 0; i < 55; i++) {
+        const piece = document.createElement("div");
+        piece.className = "confetti";
+        piece.style.left = Math.random() * 100 + "vw";
+        piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animationDuration = (Math.random() * 2 + 2.4) + "s";
+        frag.appendChild(piece);
+        pieces.push(piece);
+      }
+      document.body.appendChild(frag);
+      setTimeout(() => pieces.forEach(p => p.remove()), 4500);
+    }
+
+    // ============== KEYBOARD ==============
+    document.addEventListener("keydown", (e) => {
+      // ignore typing in inputs
+      if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+      const k = e.key.toLowerCase();
+      if (k === "x") wrongAnswer();
+      else if (k === "r") revealNext();
+      else if (k === "1") assignUnassignedToPlayer(1);
+      else if (k === "2") assignUnassignedToPlayer(2);
+      else if (e.key === "ArrowRight") nextQuestion();
+      else if (e.key === "ArrowLeft") prevQuestion();
+    });
+
+    init();
+  </script>
+</body>
+</html>
